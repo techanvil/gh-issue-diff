@@ -4,6 +4,8 @@ Show how a GitHub issue's (or pull request's) body has changed since a given dat
 
 The starting point can be a date, a relative duration, or a **link to a comment or event** in the issue's timeline. With a link, the time of that item is used, which answers "what changed in the description since this comment was posted?" or "...since this was assigned to me?"
 
+![gh-issue-diff showing the edits made to an issue's description since a comment was posted, with the changed words highlighted](docs/screenshot.png)
+
 ## Requirements
 
 - Node.js 20+ (no npm dependencies)

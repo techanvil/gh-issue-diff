@@ -100,11 +100,14 @@ In a terminal, the output is piped through the first of these that applies:
 
 1. The `--pager` option
 2. The `GH_ISSUE_DIFF_PAGER` environment variable
-3. delta, if it's installed. Your delta configuration (theme, features, pager) applies.
-4. The `PAGER` environment variable
-5. `less`, if it's installed
+3. The pager git is configured to use for `git diff`: the `GIT_PAGER` environment variable, or the `pager.diff` or `core.pager` git setting
+4. delta, if it's installed
+5. The `PAGER` environment variable
+6. `less`, if it's installed
 
-Otherwise the output is printed directly. To choose a pager permanently, set the variable in your shell's startup file:
+Otherwise the output is printed directly. When delta is used, your delta configuration (theme, features, pager) applies.
+
+To choose a pager just for this tool, set the variable in your shell's startup file:
 
 ```sh
 export GH_ISSUE_DIFF_PAGER='diff-so-fancy | less -R'

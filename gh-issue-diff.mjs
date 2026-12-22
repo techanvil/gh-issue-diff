@@ -5,7 +5,7 @@
 // comment, event or other timeline item on the issue, in which case that item's time is used.
 //
 // Requires the GitHub CLI (`gh`, authenticated) and `git`. Uses `delta` to show the diff if it's
-// installed, unless another pager is configured.
+// installed, unless another pager is configured (here or in git).
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -309,12 +309,26 @@ function colourDiff(diff, s) {
 
 const isInstalled = (cmd) => !spawnSync(cmd, ["--version"], { stdio: "ignore" }).error;
 
+// The pager git is configured to use for `git diff`: undefined if there isn't one, or "" if
+// paging is turned off.
+function gitPager() {
+  if (process.env.GIT_PAGER !== undefined) return process.env.GIT_PAGER;
+  const config = (...args) => {
+    const proc = spawnSync("git", ["config", ...args], { encoding: "utf8" });
+    return proc.status === 0 ? proc.stdout.replace(/\n$/, "") : undefined;
+  };
+  // pager.diff is either a command or a boolean that says whether to use the default pager.
+  const enabled = config("--type=bool", "--get", "pager.diff");
+  if (enabled === "false") return "";
+  return (enabled ? undefined : config("--get", "pager.diff")) ?? config("--get", "core.pager");
+}
+
 // The command to show the output with, or null to print it directly. A configured pager is
 // a shell command line, as with git's core.pager; an empty one turns paging off.
 function choosePager(option) {
   const custom = (command) => (command.trim() ?
     { name: command, isDelta: /^\s*(?:\S*\/)?delta(?:\s|$)/.test(command), shell: true } : null);
-  const configured = option ?? process.env.GH_ISSUE_DIFF_PAGER;
+  const configured = option ?? process.env.GH_ISSUE_DIFF_PAGER ?? gitPager();
   if (configured !== undefined) return custom(configured);
   if (isInstalled("delta")) return { name: "delta", isDelta: true };
   if (process.env.PAGER !== undefined) return custom(process.env.PAGER);
@@ -357,7 +371,8 @@ options:
   -U, --context N        lines of context around changes (default: 3)
       --full             show the whole body, not just the changes
       --pager COMMAND    command to show the diff with; '' for none (default:
-                         $GH_ISSUE_DIFF_PAGER, delta if installed, $PAGER, or less)
+                         $GH_ISSUE_DIFF_PAGER, git's configured pager, delta if
+                         installed, $PAGER, or less)
       --unified          print a plain unified diff, without a header or pager
                          (the default when stdout isn't a terminal)
   -h, --help             show this help

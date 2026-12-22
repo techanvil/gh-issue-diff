@@ -1,6 +1,6 @@
 # gh-issue-diff
 
-See what changed in a GitHub issue or pull request description since a given date, comment or event. `gh-issue-diff` is a [GitHub CLI](https://cli.github.com/) extension that compares versions from the description's edit history and shows the diff in your terminal, rendered by [delta](https://github.com/dandavison/delta) if you have it.
+See what changed in a GitHub issue or pull request description since a given date, comment or event. `gh-issue-diff` is a [GitHub CLI](https://cli.github.com/) extension that compares versions from the description's edit history and shows the diff in your terminal. It uses the pager you've configured for git, or [delta](https://github.com/dandavison/delta) if you haven't configured one and delta is installed.
 
 ```sh
 gh extension install techanvil/gh-issue-diff
@@ -16,7 +16,7 @@ The starting point can be a date, a relative duration, or a **link to a comment 
 - Node.js 20+ (no npm dependencies)
 - The [GitHub CLI](https://cli.github.com/), logged in (`gh auth login`). It handles authentication, so private repos and GitHub Enterprise work too.
 - git, which generates the diff (`git diff --no-index`)
-- Optional: [delta](https://github.com/dandavison/delta), which highlights the changed words within each line, as in the screenshot. Without it, you get a standard coloured diff. You can also [use another pager](#pager).
+- Optional: [delta](https://github.com/dandavison/delta), which highlights the changed words within each line, as in the screenshot. It's used automatically unless you've configured a different pager, in git or for this tool (see [Pager](#pager)). Without delta, you get a standard coloured diff.
 
 ## Install
 

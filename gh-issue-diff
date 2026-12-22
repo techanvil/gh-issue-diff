@@ -1,0 +1,7 @@
+#!/bin/sh
+# Entry point for `gh issue-diff`: gh runs the executable named after the repository.
+if ! command -v node >/dev/null 2>&1; then
+  echo "gh-issue-diff: Node.js 20+ is required: https://nodejs.org/" >&2
+  exit 1
+fi
+exec node "$(dirname "$0")/gh-issue-diff.mjs" "$@"

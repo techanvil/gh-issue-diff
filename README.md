@@ -1,6 +1,11 @@
 # gh-issue-diff
 
-Show how a GitHub issue's (or pull request's) body has changed since a given date, rendered by [delta](https://github.com/dandavison/delta).
+See what changed in a GitHub issue or pull request description since a given date, comment or event. `gh-issue-diff` is a [GitHub CLI](https://cli.github.com/) extension that compares versions from the description's edit history and shows the diff in your terminal, rendered by [delta](https://github.com/dandavison/delta).
+
+```sh
+gh extension install techanvil/gh-issue-diff
+gh issue-diff owner/repo#42 --since 3d
+```
 
 The starting point can be a date, a relative duration, or a **link to a comment or event** in the issue's timeline. With a link, the time of that item is used, which answers "what changed in the description since this comment was posted?" or "...since this was assigned to me?"
 
@@ -15,11 +20,25 @@ The starting point can be a date, a relative duration, or a **link to a comment 
 
 ## Install
 
+As a GitHub CLI extension:
+
 ```sh
+gh extension install techanvil/gh-issue-diff
+```
+
+Then run it as `gh issue-diff`. Update it with `gh extension upgrade issue-diff`.
+
+Or as a standalone `gh-issue-diff` command, from a clone:
+
+```sh
+git clone https://github.com/techanvil/gh-issue-diff.git
+cd gh-issue-diff
 npm install -g .      # or: ln -s "$PWD/gh-issue-diff.mjs" ~/.local/bin/gh-issue-diff
 ```
 
 ## Usage
+
+The examples use the standalone command. With the extension, type `gh issue-diff` instead of `gh-issue-diff`.
 
 ```sh
 # Since a date / time (naive times are local; append Z for UTC)
@@ -74,3 +93,21 @@ In a terminal, the output starts with a header: the issue title, the time range,
 ## How it works
 
 GitHub keeps every revision of an issue body (the "edited ▾" menu on the issue). The tool reads those revisions through the GraphQL `userContentEdits` API. It finds the revision in effect at the `--since` time and compares it with the current body, or with the revision in effect at `--until`. If the issue was created after `--since`, the whole body shows as added. If a revision was deleted from the history, the tool warns and falls back to the closest older revision.
+
+## FAQ
+
+### Why not use GitHub's "edited" menu?
+
+The "edited" menu on an issue or pull request shows one revision at a time, each compared with the one before it. If a description has been edited several times since you last read it, you have to step through every edit. `gh-issue-diff` combines them into a single diff, starting from a date or from a comment you remember reading.
+
+### Can I compare two versions of an issue description?
+
+Yes. Use `--since` and `--until` with dates, or with links to comments or events, to see the changes between two points in the edit history.
+
+### Does it show edits to comments?
+
+No, only edits to the issue or pull request description. Comments can be used as the starting or ending point.
+
+## License
+
+[MIT](LICENSE)

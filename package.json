@@ -1,13 +1,31 @@
 {
   "name": "gh-issue-diff",
   "version": "1.0.0",
-  "description": "Show changes to a GitHub issue's body since a given date or comment, via delta",
+  "description": "See what changed in a GitHub issue or pull request description since a date, comment or event, via delta",
   "type": "module",
   "bin": {
     "gh-issue-diff": "./gh-issue-diff.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "keywords": [
+    "github",
+    "github-cli",
+    "gh-extension",
+    "github-issues",
+    "pull-request",
+    "issue",
+    "diff",
+    "delta",
+    "edit-history",
+    "cli"
+  ],
+  "homepage": "https://github.com/techanvil/gh-issue-diff#readme",
+  "bugs": "https://github.com/techanvil/gh-issue-diff/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/techanvil/gh-issue-diff.git"
   },
   "license": "MIT"
 }

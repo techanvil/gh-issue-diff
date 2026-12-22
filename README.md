@@ -1,6 +1,6 @@
 # gh-issue-diff
 
-See what changed in a GitHub issue or pull request description since a given date, comment or event. `gh-issue-diff` is a [GitHub CLI](https://cli.github.com/) extension that compares versions from the description's edit history and shows the diff in your terminal, rendered by [delta](https://github.com/dandavison/delta).
+See what changed in a GitHub issue or pull request description since a given date, comment or event. `gh-issue-diff` is a [GitHub CLI](https://cli.github.com/) extension that compares versions from the description's edit history and shows the diff in your terminal, rendered by [delta](https://github.com/dandavison/delta) if you have it.
 
 ```sh
 gh extension install techanvil/gh-issue-diff
@@ -15,8 +15,8 @@ The starting point can be a date, a relative duration, or a **link to a comment 
 
 - Node.js 20+ (no npm dependencies)
 - The [GitHub CLI](https://cli.github.com/), logged in (`gh auth login`). It handles authentication, so private repos and GitHub Enterprise work too.
-- [delta](https://github.com/dandavison/delta), which renders the diff
 - git, which generates the diff (`git diff --no-index`)
+- Optional: [delta](https://github.com/dandavison/delta), which highlights the changed words within each line, as in the screenshot. Without it, you get a standard coloured diff. You can also [use another pager](#pager).
 
 ## Install
 
@@ -61,8 +61,11 @@ gh-issue-diff 42 --since '#issuecomment-123456'   # issue in the current directo
 # A window between two points
 gh-issue-diff owner/repo#42 --since 2024-05-01 --until 2024-06-01
 
-# Pass options through to delta
+# Pass options through to the pager (here, delta)
 gh-issue-diff owner/repo#42 --since 1w -- --side-by-side
+
+# Use a different pager
+gh-issue-diff owner/repo#42 --since 1w --pager 'less -R'
 ```
 
 Pull requests work the same way. These links are accepted:
@@ -85,10 +88,32 @@ Pull requests work the same way. These links are accepted:
 | `-u, --until WHEN` | Date or comment/event link to diff to (default: the current body) |
 | `-U, --context N` | Lines of context around changes (default 3) |
 | `--full` | Show the whole body with the changes marked |
-| `--unified` | Print a plain unified diff instead of running delta (the default when output isn't a terminal) |
-| `-- …` | Everything after `--` is passed to delta |
+| `--pager COMMAND` | Command to show the diff with (see [Pager](#pager)) |
+| `--unified` | Print a plain unified diff, without a header or pager (the default when output isn't a terminal) |
+| `-- …` | Everything after `--` is passed to the pager |
 
-In a terminal, the output starts with a header: the issue title, the time range, and every edit made in that range (who and when). The diff follows. Everything is piped through delta, so your delta configuration (theme, features, pager) applies. `NO_COLOR` turns off the header's colours.
+In a terminal, the output starts with a header: the issue title, the time range, and every edit made in that range (who and when). The diff follows. `NO_COLOR` turns off the tool's own colours.
+
+### Pager
+
+In a terminal, the output is piped through the first of these that applies:
+
+1. The `--pager` option
+2. The `GH_ISSUE_DIFF_PAGER` environment variable
+3. The pager git is configured to use for `git diff`: the `GIT_PAGER` environment variable, or the `pager.diff` or `core.pager` git setting
+4. delta, if it's installed
+5. The `PAGER` environment variable
+6. `less`, if it's installed
+
+Otherwise the output is printed directly. When delta is used, your delta configuration (theme, features, pager) applies.
+
+To choose a pager just for this tool, set the variable in your shell's startup file:
+
+```sh
+export GH_ISSUE_DIFF_PAGER='diff-so-fancy | less -R'
+```
+
+The value is run by `sh`, so it can include options and pipes. An empty value (or `--pager ''`) turns paging off.
 
 ## How it works
 

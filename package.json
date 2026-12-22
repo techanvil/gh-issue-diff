@@ -1,7 +1,7 @@
 {
   "name": "gh-issue-diff",
   "version": "1.0.0",
-  "description": "See what changed in a GitHub issue or pull request description since a date, comment or event, via delta",
+  "description": "See what changed in a GitHub issue or pull request description since a date, comment or event",
   "type": "module",
   "bin": {
     "gh-issue-diff": "./gh-issue-diff.mjs"

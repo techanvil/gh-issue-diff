@@ -4,7 +4,8 @@
 // The "since" point can be a date/time, a relative duration (e.g. 3d), or a link to a
 // comment, event or other timeline item on the issue, in which case that item's time is used.
 //
-// Requires the GitHub CLI (`gh`, authenticated), `git` and `delta`.
+// Requires the GitHub CLI (`gh`, authenticated) and `git`. Uses `delta` to show the diff if it's
+// installed, unless another pager is configured.
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -265,7 +266,7 @@ function unifiedDiff(oldText, newText, context, oldLabel, newLabel) {
 function styler(enabled) {
   return (text, ...codes) => (enabled && codes.length ? `\x1b[${codes.join(";")}m${text}\x1b[0m` : text);
 }
-const [BOLD, DIM, ITALIC, GREEN, YELLOW, BLUE, MAGENTA, CYAN] = ["1", "2", "3", "32", "33", "34", "35", "36"];
+const [BOLD, DIM, ITALIC, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN] = ["1", "2", "3", "31", "32", "33", "34", "35", "36"];
 
 function header(issue, since, sinceDesc, until, untilDesc, edits, s) {
   const out = [
@@ -290,13 +291,50 @@ function header(issue, since, sinceDesc, until, untilDesc, edits, s) {
   return out;
 }
 
-function toDelta(text, deltaArgs) {
+// Colour a unified diff the way git does, for pagers that don't do it themselves.
+function colourDiff(diff, s) {
+  let inHunk = false; // so that body lines starting with "--" aren't mistaken for file headers
+  return diff.split("\n").map((line) => {
+    if (line.startsWith("@@")) {
+      inHunk = true;
+      return s(line, CYAN);
+    }
+    if (!line) return line;
+    if (!inHunk) return s(line, BOLD);
+    if (line[0] === "+") return s(line, GREEN);
+    if (line[0] === "-") return s(line, RED);
+    return line;
+  }).join("\n");
+}
+
+const isInstalled = (cmd) => !spawnSync(cmd, ["--version"], { stdio: "ignore" }).error;
+
+// The command to show the output with, or null to print it directly. A configured pager is
+// a shell command line, as with git's core.pager; an empty one turns paging off.
+function choosePager(option) {
+  const custom = (command) => (command.trim() ?
+    { name: command, isDelta: /^\s*(?:\S*\/)?delta(?:\s|$)/.test(command), shell: true } : null);
+  const configured = option ?? process.env.GH_ISSUE_DIFF_PAGER;
+  if (configured !== undefined) return custom(configured);
+  if (isInstalled("delta")) return { name: "delta", isDelta: true };
+  if (process.env.PAGER !== undefined) return custom(process.env.PAGER);
+  if (isInstalled("less")) return { name: "less", isDelta: false };
+  return null;
+}
+
+function toPager(text, pager, args) {
+  // Like git, make less quit if the text fits on one screen, and pass colours through.
+  // Delta has its own handling of $LESS.
+  const env = pager.isDelta ? process.env : { LESS: "FRX", ...process.env };
+  const [cmd, cmdArgs] = pager.shell ? ["sh", ["-c", `${pager.name} "$@"`, "sh", ...args]] : [pager.name, args];
   return new Promise((resolve, reject) => {
-    const child = spawn("delta", deltaArgs, { stdio: ["pipe", "inherit", "inherit"] });
-    child.on("error", (err) =>
-      reject(err.code === "ENOENT" ? new UserError("delta is required: https://github.com/dandavison/delta") : err));
-    child.on("close", (code) => resolve(code ?? 0));
-    child.stdin.on("error", () => {}); // delta/pager quit early
+    const child = spawn(cmd, cmdArgs, { stdio: ["pipe", "inherit", "inherit"], env });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (pager.shell && code === 127) reject(new UserError(`can't run the pager: ${pager.name}`));
+      else resolve(code ?? 0);
+    });
+    child.stdin.on("error", () => {}); // pager quit early
     child.stdin.end(text);
   });
 }
@@ -305,9 +343,9 @@ function toDelta(text, deltaArgs) {
 // Main
 // ---------------------------------------------------------------------------
 
-const HELP = `usage: gh-issue-diff ISSUE [options] [-- DELTA_OPTIONS...]
+const HELP = `usage: gh-issue-diff ISSUE [options] [-- PAGER_OPTIONS...]
 
-Show changes to a GitHub issue's (or PR's) body since a given date, comment or event, via delta.
+Show changes to a GitHub issue's (or PR's) body since a given date, comment or event.
 
 arguments:
   ISSUE                  issue/PR URL (optionally a comment/event link), owner/repo#N, or N
@@ -318,11 +356,13 @@ options:
   -u, --until WHEN       date or comment/event link to diff to (default: the current body)
   -U, --context N        lines of context around changes (default: 3)
       --full             show the whole body, not just the changes
-      --unified          print a plain unified diff instead of running delta
+      --pager COMMAND    command to show the diff with; '' for none (default:
+                         $GH_ISSUE_DIFF_PAGER, delta if installed, $PAGER, or less)
+      --unified          print a plain unified diff, without a header or pager
                          (the default when stdout isn't a terminal)
   -h, --help             show this help
 
-Anything after -- is passed to delta, e.g. -- --side-by-side
+Anything after -- is passed to the pager, e.g. -- --side-by-side for delta
 
 examples:
   gh-issue-diff https://github.com/owner/repo/issues/42 --since 2024-05-01
@@ -338,7 +378,7 @@ dates: ISO 8601 (2024-05-01, 2024-05-01T14:30, 2024-05-01T14:30Z; naive times ar
 
 async function main(argv) {
   const sep = argv.indexOf("--");
-  const deltaArgs = sep < 0 ? [] : argv.slice(sep + 1);
+  const pagerArgs = sep < 0 ? [] : argv.slice(sep + 1);
   let parsed;
   try {
     parsed = parseArgs({
@@ -349,6 +389,7 @@ async function main(argv) {
         until: { type: "string", short: "u" },
         context: { type: "string", short: "U", default: "3" },
         full: { type: "boolean" },
+        pager: { type: "string" },
         unified: { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
@@ -402,7 +443,12 @@ async function main(argv) {
     console.log([...lines, "", s(`✓ ${msg}`, GREEN)].join("\n"));
     return 0;
   }
-  return toDelta(`${lines.join("\n")}\n\n${diff}`, deltaArgs);
+  const pager = choosePager(opts.pager);
+  const text = `${lines.join("\n")}\n\n${pager?.isDelta ? diff : colourDiff(diff, s)}`;
+  if (pager) return toPager(text, pager, pagerArgs);
+  if (pagerArgs.length) console.error("gh-issue-diff: warning: no pager in use, so ignoring the options after --");
+  process.stdout.write(text);
+  return 0;
 }
 
 main(process.argv.slice(2)).then(

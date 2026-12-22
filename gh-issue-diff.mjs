@@ -2,7 +2,7 @@
 // Show how a GitHub issue's (or pull request's) body has changed since a given date.
 //
 // The "since" point can be a date/time, a relative duration (e.g. 3d), or a link to a
-// comment on the issue, in which case the comment's creation time is used.
+// comment, event or other timeline item on the issue, in which case that item's time is used.
 //
 // Requires the GitHub CLI (`gh`, authenticated), `git` and `delta`.
 
@@ -112,7 +112,18 @@ function fetchIssue(t) {
   };
 }
 
-// Timestamp and description of the comment/review a URL fragment points at.
+// First item in the issue's timeline that matches, fetching only as many pages as needed.
+function findInTimeline(t, matches) {
+  for (let page = 1; ; page++) {
+    const items = gh([`repos/${t.owner}/${t.repo}/issues/${t.number}/timeline?per_page=100&page=${page}`], t.host);
+    const found = items.find(matches);
+    if (found) return found;
+    if (items.length < 100) throw new UserError(`#${t.fragment} not found in the timeline of ${slug(t)}`);
+  }
+}
+
+// Timestamp and description of the timeline item (comment, review, event...) a URL
+// fragment points at.
 function fetchFragmentTime(t) {
   const frag = t.fragment ?? "";
   const base = `repos/${t.owner}/${t.repo}`;
@@ -129,10 +140,28 @@ function fetchFragmentTime(t) {
     const r = gh([`${base}/pulls/${t.number}/reviews/${m[1]}`], t.host);
     return [new Date(r.submitted_at), `review by @${r.user.login}`];
   }
-  throw new UserError(`link doesn't point at a comment: #${frag}`);
+  if ((m = frag.match(/^event-(\d+)$/))) {
+    const e = gh([`${base}/issues/events/${m[1]}`], t.host);
+    return [new Date(e.created_at), `"${e.event.replaceAll("_", " ")}" event by @${e.actor?.login ?? "ghost"}`];
+  }
+  // A mention from another issue/PR; the number is the database ID of that issue/PR.
+  if ((m = frag.match(/^ref-(?:issue|pullrequest)-(\d+)$/))) {
+    const e = findInTimeline(t, (i) => i.event === "cross-referenced" && i.source?.issue?.id === Number(m[1]));
+    const { repository, number } = e.source.issue;
+    return [new Date(e.created_at), `reference from ${repository?.full_name ?? ""}#${number}`];
+  }
+  if ((m = frag.match(/^ref-commit-([0-9a-f]{7,40})$/))) {
+    const e = findInTimeline(t, (i) => i.event === "referenced" && i.commit_id?.startsWith(m[1]));
+    return [new Date(e.created_at), `reference from commit ${m[1].slice(0, 7)}`];
+  }
+  // The issue/PR description itself.
+  if (/^issue-\d+$/.test(frag)) {
+    const i = gh([`${base}/issues/${t.number}`], t.host);
+    return [new Date(i.created_at), "creation"];
+  }
+  throw new UserError(frag ? `unsupported link type: #${frag}` :
+    "link doesn't point at a comment or event (it has no #... part)");
 }
-
-const pointsAtComment = (t) => Boolean(t.fragment) && !t.fragment.startsWith("issue-");
 
 // ---------------------------------------------------------------------------
 // Dates
@@ -156,12 +185,12 @@ function parseWhen(value) {
   const d = /^\d{4}-\d{2}-\d{2}/.test(value) ? new Date(value) : new Date(NaN);
   if (isNaN(d)) {
     throw new UserError(`can't understand date: ${JSON.stringify(value)} ` +
-      "(try 2024-05-01, 2024-05-01T14:30, 3d, 12h, yesterday or a comment URL)");
+      "(try 2024-05-01, 2024-05-01T14:30, 3d, 12h, yesterday or a comment/event URL)");
   }
   return d;
 }
 
-// A --since/--until value: a date, a comment URL, or a bare #fragment on the same issue.
+// A --since/--until value: a date, a comment/event URL, or a bare #fragment on the same issue.
 function resolveWhen(value, target) {
   if (value.startsWith("#") && !/^#\d+$/.test(value)) {
     return fetchFragmentTime({ ...target, fragment: value.slice(1) });
@@ -278,15 +307,15 @@ function toDelta(text, deltaArgs) {
 
 const HELP = `usage: gh-issue-diff ISSUE [options] [-- DELTA_OPTIONS...]
 
-Show changes to a GitHub issue's (or PR's) body since a given date or comment, via delta.
+Show changes to a GitHub issue's (or PR's) body since a given date, comment or event, via delta.
 
 arguments:
-  ISSUE                  issue/PR URL (optionally a comment link), owner/repo#N, or N
+  ISSUE                  issue/PR URL (optionally a comment/event link), owner/repo#N, or N
 
 options:
-  -s, --since WHEN       date, duration or comment link to diff from
-                         (default: the comment in the ISSUE link, if any)
-  -u, --until WHEN       date or comment link to diff to (default: the current body)
+  -s, --since WHEN       date, duration or comment/event link to diff from
+                         (default: the item the ISSUE link points at, if any)
+  -u, --until WHEN       date or comment/event link to diff to (default: the current body)
   -U, --context N        lines of context around changes (default: 3)
       --full             show the whole body, not just the changes
       --unified          print a plain unified diff instead of running delta
@@ -299,11 +328,13 @@ examples:
   gh-issue-diff https://github.com/owner/repo/issues/42 --since 2024-05-01
   gh-issue-diff owner/repo#42 --since 3d
   gh-issue-diff https://github.com/owner/repo/issues/42#issuecomment-123456
+  gh-issue-diff https://github.com/owner/repo/issues/42#event-123456
   gh-issue-diff owner/repo#42 --since https://github.com/owner/repo/issues/42#issuecomment-123456
   gh-issue-diff 42 --since '#issuecomment-123456'      (issue in the current repo)
 
 dates: ISO 8601 (2024-05-01, 2024-05-01T14:30, 2024-05-01T14:30Z; naive times are local),
-       relative (30m, 12h, 3d, 2w), 'today' or 'yesterday', or a link to a comment/review.`;
+       relative (30m, 12h, 3d, 2w), 'today' or 'yesterday', or a link to a
+       comment, review, event or reference in the timeline.`;
 
 async function main(argv) {
   const sep = argv.indexOf("--");
@@ -334,8 +365,8 @@ async function main(argv) {
   const target = parseTarget(positionals[0]);
   let since, sinceDesc;
   if (opts.since) [since, sinceDesc] = resolveWhen(opts.since, target);
-  else if (pointsAtComment(target)) [since, sinceDesc] = fetchFragmentTime(target);
-  else throw new UserError("say when to diff from: use --since, or pass a link to a comment");
+  else if (target.fragment) [since, sinceDesc] = fetchFragmentTime(target);
+  else throw new UserError("say when to diff from: use --since, or pass a link to a comment or event");
 
   let until = null, untilDesc = "";
   if (opts.until) {

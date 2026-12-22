@@ -2,7 +2,7 @@
 
 Show how a GitHub issue's (or pull request's) body has changed since a given date, rendered by [delta](https://github.com/dandavison/delta).
 
-The starting point can be a date, a relative duration, or a **link to a comment**. With a link, the comment's creation time is used, which answers "what changed in the description since this comment was posted?"
+The starting point can be a date, a relative duration, or a **link to a comment or event** in the issue's timeline. With a link, the time of that item is used, which answers "what changed in the description since this comment was posted?" or "...since this was assigned to me?"
 
 ## Requirements
 
@@ -30,7 +30,10 @@ gh-issue-diff owner/repo#42 --since 3d        # also 30m, 12h, 2w, today, yester
 # Since a comment: paste the comment's link (from its "Copy link" menu)
 gh-issue-diff https://github.com/owner/repo/issues/42#issuecomment-123456
 
-# ...or pass the comment link to --since / --until
+# Since an event (assigned, labeled, closed...): copy the link from its timestamp
+gh-issue-diff https://github.com/owner/repo/issues/42#event-123456
+
+# ...or pass the link to --since / --until
 gh-issue-diff owner/repo#42 --since https://github.com/owner/repo/issues/42#issuecomment-123456
 gh-issue-diff 42 --since '#issuecomment-123456'   # issue in the current directory's repo
 
@@ -41,14 +44,24 @@ gh-issue-diff owner/repo#42 --since 2024-05-01 --until 2024-06-01
 gh-issue-diff owner/repo#42 --since 1w -- --side-by-side
 ```
 
-Pull requests work the same way. Review comment links (`#discussion_r…`) and review links (`#pullrequestreview-…`) are also accepted.
+Pull requests work the same way. These links are accepted:
+
+| Link | Time used |
+| --- | --- |
+| `#issuecomment-…` | When the comment was posted |
+| `#event-…` | When the event happened (assigned, labeled, closed, renamed, …) |
+| `#ref-issue-…`, `#ref-pullrequest-…` | When the other issue or PR referenced this one |
+| `#ref-commit-…` | When the commit referenced this one |
+| `#discussion_r…` | When the review comment was posted |
+| `#pullrequestreview-…` | When the review was submitted |
+| `#issue-…` | When the issue or PR was created |
 
 ### Options
 
 | Option | Description |
 | --- | --- |
-| `-s, --since WHEN` | Date, duration or comment link to diff from |
-| `-u, --until WHEN` | Date or comment link to diff to (default: the current body) |
+| `-s, --since WHEN` | Date, duration or comment/event link to diff from |
+| `-u, --until WHEN` | Date or comment/event link to diff to (default: the current body) |
 | `-U, --context N` | Lines of context around changes (default 3) |
 | `--full` | Show the whole body with the changes marked |
 | `--unified` | Print a plain unified diff instead of running delta (the default when output isn't a terminal) |

@@ -1,6 +1,6 @@
 {
   "name": "gh-issue-diff",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "See what changed in a GitHub issue or pull request description since a date, comment or event",
   "type": "module",
   "bin": {

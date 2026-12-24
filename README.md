@@ -38,34 +38,34 @@ npm install -g .      # or: ln -s "$PWD/gh-issue-diff.mjs" ~/.local/bin/gh-issue
 
 ## Usage
 
-The examples use the standalone command. With the extension, type `gh issue-diff` instead of `gh-issue-diff`.
+The examples use the extension. With the standalone command, type `gh-issue-diff` instead of `gh issue-diff`.
 
 ```sh
 # Since a date / time (naive times are local; append Z for UTC)
-gh-issue-diff https://github.com/owner/repo/issues/42 --since 2024-05-01
-gh-issue-diff owner/repo#42 --since 2024-05-01T14:30
+gh issue-diff https://github.com/owner/repo/issues/42 --since 2024-05-01
+gh issue-diff owner/repo#42 --since 2024-05-01T14:30
 
 # Since a relative time
-gh-issue-diff owner/repo#42 --since 3d        # also 30m, 12h, 2w, today, yesterday
+gh issue-diff owner/repo#42 --since 3d        # also 30m, 12h, 2w, today, yesterday
 
 # Since a comment: paste the comment's link (from its "Copy link" menu)
-gh-issue-diff https://github.com/owner/repo/issues/42#issuecomment-123456
+gh issue-diff https://github.com/owner/repo/issues/42#issuecomment-123456
 
 # Since an event (assigned, labeled, closed...): copy the link from its timestamp
-gh-issue-diff https://github.com/owner/repo/issues/42#event-123456
+gh issue-diff https://github.com/owner/repo/issues/42#event-123456
 
 # ...or pass the link to --since / --until
-gh-issue-diff owner/repo#42 --since https://github.com/owner/repo/issues/42#issuecomment-123456
-gh-issue-diff 42 --since '#issuecomment-123456'   # issue in the current directory's repo
+gh issue-diff owner/repo#42 --since https://github.com/owner/repo/issues/42#issuecomment-123456
+gh issue-diff 42 --since '#issuecomment-123456'   # issue in the current directory's repo
 
 # A window between two points
-gh-issue-diff owner/repo#42 --since 2024-05-01 --until 2024-06-01
+gh issue-diff owner/repo#42 --since 2024-05-01 --until 2024-06-01
 
 # Pass options through to the pager (here, delta)
-gh-issue-diff owner/repo#42 --since 1w -- --side-by-side
+gh issue-diff owner/repo#42 --since 1w -- --side-by-side
 
 # Use a different pager
-gh-issue-diff owner/repo#42 --since 1w --pager 'less -R'
+gh issue-diff owner/repo#42 --since 1w --pager 'less -R'
 ```
 
 Pull requests work the same way. These links are accepted:

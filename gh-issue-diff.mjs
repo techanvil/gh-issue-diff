@@ -357,7 +357,7 @@ function toPager(text, pager, args) {
 // Main
 // ---------------------------------------------------------------------------
 
-const HELP = `usage: gh-issue-diff ISSUE [options] [-- PAGER_OPTIONS...]
+const HELP = `usage: gh issue-diff ISSUE [options] [-- PAGER_OPTIONS...]
 
 Show changes to a GitHub issue's (or PR's) body since a given date, comment or event.
 
@@ -380,12 +380,12 @@ options:
 Anything after -- is passed to the pager, e.g. -- --side-by-side for delta
 
 examples:
-  gh-issue-diff https://github.com/owner/repo/issues/42 --since 2024-05-01
-  gh-issue-diff owner/repo#42 --since 3d
-  gh-issue-diff https://github.com/owner/repo/issues/42#issuecomment-123456
-  gh-issue-diff https://github.com/owner/repo/issues/42#event-123456
-  gh-issue-diff owner/repo#42 --since https://github.com/owner/repo/issues/42#issuecomment-123456
-  gh-issue-diff 42 --since '#issuecomment-123456'      (issue in the current repo)
+  gh issue-diff https://github.com/owner/repo/issues/42 --since 2024-05-01
+  gh issue-diff owner/repo#42 --since 3d
+  gh issue-diff https://github.com/owner/repo/issues/42#issuecomment-123456
+  gh issue-diff https://github.com/owner/repo/issues/42#event-123456
+  gh issue-diff owner/repo#42 --since https://github.com/owner/repo/issues/42#issuecomment-123456
+  gh issue-diff 42 --since '#issuecomment-123456'      (issue in the current repo)
 
 dates: ISO 8601 (2024-05-01, 2024-05-01T14:30, 2024-05-01T14:30Z; naive times are local),
        relative (30m, 12h, 3d, 2w), 'today' or 'yesterday', or a link to a
